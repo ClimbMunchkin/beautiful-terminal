@@ -1,15 +1,62 @@
-# Установка красивого терминала под ключ (zsh, Oh My Zsh и темы powerlevel10k)
+# 💻 Beautiful Terminal
 
-## Что устанавливается
+<p align="center">
+  <img src="images/logo.jpg" width="600" alt="Beautiful Terminal">
+</p>
 
-- **FiraCode Nerd Font** — шрифт с поддержкой пиктограмм (иконок) для терминала
-- **zsh** — современная оболочка командной строки
-- **Oh My Zsh** — фреймворк для управления конфигурацией zsh
-- **powerlevel10k** — быстрая и настраиваемая тема для zsh
-- **Плагины zsh**:
-  - `zsh-syntax-highlighting` — подсветка синтаксиса
-  - `zsh-autosuggestions` — автодополнение по истории команд
-- Готовый конфиг `.p10k.zsh` (опционально)
+<p align="center">
+  <img alt="zsh" src="https://img.shields.io/badge/shell-zsh-blueviolet">
+  <img alt="Oh My Zsh" src="https://img.shields.io/badge/framework-Oh%20My%20Zsh-blue">
+  <img alt="Powerlevel10k" src="https://img.shields.io/badge/theme-powerlevel10k-purple">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Ubuntu%20%7C%20Debian-orange">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
+</p>
+
+<p align="center">
+  Установка красивого и быстрого терминала <b>под ключ</b> — одной командой.<br>
+  zsh + Oh My Zsh + powerlevel10k + Nerd Font + автодополнение + подсветка синтаксиса.
+</p>
+
+<p align="center">
+  <a href="#-быстрая-установка"><b>🚀 Установить сейчас</b></a>
+  ·
+  <a href="#-что-входит"><b>📦 Что входит</b></a>
+  ·
+  <a href="#-решение-проблем"><b>🛠 Решение проблем</b></a>
+</p>
+
+## ✨ Что входит
+
+| Компонент | Что это | Зачем |
+|-----------|---------|-------|
+| 🔤 **FiraCode Nerd Font** | Шрифт с иконками | Без него `powerlevel10k` покажет «кракозябры» вместо `git`-веток и значков |
+| 🐚 **zsh** | Современная оболочка | Умнее `bash`: автодополнение, темы, плагины |
+| ⚡ **Oh My Zsh** | Фреймворк для zsh | Управляет конфигом, плагинами и темами |
+| 🎨 **powerlevel10k** | Тема для zsh | Быстрая, информативная, легко настраивается |
+| 🎯 **zsh-syntax-highlighting** | Плагин | Подсвечивает команды **до** нажатия Enter (зелёный — валидная, красный — опечатка) |
+| 💡 **zsh-autosuggestions** | Плагин | Предлагает продолжение из истории — нажмите `→` чтобы принять |
+| ⚙️ **Готовый `.p10k.zsh`** | Конфиг темы (опционально) | Красивый вид «из коробки», без ручной настройки |
+
+
+
+## 📸 Как это выглядит
+
+<p align="center">
+  <img src="images/screenshot-prompt.png" width="800" alt="Промпт powerlevel10k">
+  <br><i>Промпт с веткой git, статусом, временем и иконками</i>
+</p>
+
+<p align="center">
+  <img src="images/screenshot-autosuggest.png" width="800" alt="Автодополнение">
+  <br><i>Автодополнение из истории и подсветка синтаксиса</i>
+</p>
+
+<p align="center">
+  <img src="images/screenshot-themes.png" width="800" alt="Мастер настройки p10k">
+  <br><i>Мастер <code>p10k configure</code> — 5 минут и тема под вас</i>
+</p>
+
+
 
 ## Требования
 
@@ -19,20 +66,22 @@
 
 Скрипт сам проверит наличие необходимых утилит: `curl`, `unzip`, `fc-cache`, `git`.
 
-## Быстрая установка
 
-Скопируйте команду и выполните её в терминале:
+## 🚀 Быстрая установка
 
-``` 
+Скопируйте **одну** команду в терминал и выполните:
+
+```bash
 sudo apt update && sudo apt install -y git && cd ~ &&
 git clone https://github.com/ClimbMunchkin/beautiful-terminal.git beautiful-terminal &&
 bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
 ```
 
+После завершения **перезагрузитесь** (или выйдите и войдите снова) — настройки вступят в силу.
 
-После завершения установки перезагрузите систему (или выйдите и войдите снова) — настройки вступят в силу.
+> ⏱️ Время установки: **~2–3 минуты** (зависит от скорости сети — качается шрифт ~5 MB и репозитории с GitHub).
 
----
+
 
 ## Что делает скрипт
 
@@ -76,7 +125,7 @@ bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
 
 	- Если конфиг уже существует — мастер настройки не запускается
 
----
+
 ## После установки
 
 Настройки вступят в силу после перезагрузки или повторного входа
@@ -85,6 +134,119 @@ bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
 ```
 p10k configure
 ```
+
+
+
+## 🛠 Решение проблем
+
+### Промпт в «кракозябрах» (□□□□ или ромбики)
+
+Шрифт не применился к терминалу. Проверьте:
+
+```bash
+# Шрифт установлен?
+fc-list | grep -i firacode
+
+# Если нет — установите вручную
+mkdir -p ~/.local/share/fonts
+cd /tmp
+wget https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/FiraCode.zip
+unzip FiraCode.zip -d ~/.local/share/fonts/
+fc-cache -f
+```
+
+Затем в настройках терминала (**Preferences → Profile → Font**) выберите **FiraCode Nerd Font**.
+
+Для **GNOME Terminal**:
+
+```bash
+gsettings set org.gnome.desktop.interface monospace-font-name 'FiraCode Nerd Font 11'
+```
+
+Для **Konsole** / **XFCE Terminal** / **Alacritty** / **Kitty** — настройте шрифт в конфиге или GUI.
+
+### `chsh: PAM: Authentication failure`
+
+`chsh` требует ввода пароля. Если скрипт не смог этого сделать, выполните вручную:
+
+```bash
+chsh -s /bin/zsh
+```
+
+Затем **выйдите и войдите** в систему — смена shell применится.
+
+### `zsh: command not found: p10k`
+
+Powerlevel10k не подгрузился. Проверьте `~/.zshrc`:
+
+```bash
+grep -n "powerlevel10k\|p10k" ~/.zshrc
+```
+
+Должны быть строки:
+
+```zsh
+ZSH_THEME="powerlevel10k/powerlevel10k"
+[[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh
+```
+
+Если нет — добавьте и выполните:
+
+```bash
+exec zsh
+```
+
+### Плагины не работают
+
+Убедитесь, что они в `plugins=(...)` в `~/.zshrc`:
+
+```bash
+grep -A5 "^plugins=" ~/.zshrc
+```
+
+И что папки существуют:
+
+```bash
+ls ~/.oh-my-zsh/custom/plugins/
+# должно быть: zsh-syntax-highlighting  zsh-autosuggestions
+```
+
+Если нет — установите:
+
+```bash
+git clone https://github.com/zsh-users/zsh-syntax-highlighting.git \
+  ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+git clone https://github.com/zsh-users/zsh-autosuggestions.git \
+  ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
+```
+
+### Промпт тормозит
+
+Проверьте, где узкое место:
+
+```bash
+p10k configure
+# последний вопрос → «Verbose» или запустите:
+zsh -i -c exit
+# time покажет, сколько занимает старт
+```
+
+Основные причины:
+- Медленный `git status` в огромных репозиториях — включите `POWERLEVEL9K_DISABLE_GITSTATUS=true` (или наоборот, используйте `gitstatus` из p10k для скорости)
+- Тяжёлые плагины — отключите лишние в `plugins=(...)`
+- Сетевые проверки (погода, ping) — уберите из `p10k configure`
+
+### Хочу вернуться на bash
+
+```bash
+chsh -s /bin/bash
+exec bash
+```
+
+`~/.zshrc` и настройки никуда не денутся — можно вернуться обратно.
+
+---
+
 
 ## Примечания
 
