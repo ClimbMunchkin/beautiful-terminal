@@ -53,58 +53,72 @@ done
 
 # ================= ШРИФТ =================
 
-# ---- Скачивание ----
-info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
-curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
-ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
-
-# ---- Распаковка ----
-info "Распаковка архива..."
-mkdir -p "${TMP_DIR}/extracted"
-unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
-
-# ---- Копирование шрифтов ----
-info "Копирование шрифтов в ${FONTS_DIR}..."
-mkdir -p "${FONTS_DIR}"
-
-# Копируем только .ttf и .otf, чтобы не засорять папку README и лицензиями
-find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
-    -exec cp -f {} "${FONTS_DIR}/" \;
-
-ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
-
-# ---- Обновление кэша шрифтов ----
-info "Обновление кэша шрифтов (fc-cache)..."
-fc-cache -f >/dev/null 2>&1 || warn "fc-cache завершился с ошибкой — шрифты могут не подхватиться"
-ok "Кэш шрифтов обновлён."
-
-# ---- Итог ----
-info "Установленные шрифты FiraCode Nerd Font:"
-fc-list | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || warn "Шрифты не найдены в кэше — проверьте ${FONTS_DIR}"
-
 # ---- Настройка шрифта терминала (только GNOME) ----
-# gsettings есть только в GNOME/GTK-окружении с активной сессией.
-# Оборачиваем в проверку, чтобы не падать на KDE/XFCE/SSH/Wayland-без-XWayland.
-echo
-if command -v gsettings >/dev/null 2>&1; then
-    if gsettings get org.gnome.desktop.interface monospace-font-name >/dev/null 2>&1; then
-        if gsettings set org.gnome.desktop.interface monospace-font-name 'FiraCode Nerd Font 11' 2>/dev/null; then
-            ok "Шрифт терминала (GNOME) настроен: FiraCode Nerd Font 11"
+configure_gnome_terminal_font() {
+    if command -v gsettings >/dev/null 2>&1; then
+        if gsettings get org.gnome.desktop.interface monospace-font-name >/dev/null 2>&1; then
+            if gsettings set org.gnome.desktop.interface monospace-font-name 'FiraCode Nerd Font 11' 2>/dev/null; then
+                ok "Шрифт терминала (GNOME) настроен: FiraCode Nerd Font 11"
+            else
+                warn "gsettings не сработал — настройте шрифт терминала вручную"
+            fi
         else
-            warn "gsettings не сработал — настройте шрифт терминала вручную"
+            warn "gsettings есть, но GNOME-настройки недоступны (не GNOME?)"
+            warn "Настройте шрифт терминала вручную: FiraCode Nerd Font 11"
         fi
     else
-        warn "gsettings есть, но GNOME-настройки недоступны (не GNOME?)"
+        warn "gsettings недоступен (не GNOME / нет графической сессии)"
         warn "Настройте шрифт терминала вручную: FiraCode Nerd Font 11"
     fi
+}
+
+# ---- Проверка: не установлен ли уже шрифт? (через find, без shopt) ----
+# Используем find вместо fc-list | grep, потому что fc-list под set -o pipefail
+# возвращает 1 при warning'ах fontconfig, и проверка ложно даёт "не установлен".
+if [ -n "$(find "${FONTS_DIR}" -maxdepth 1 -type f \( -name 'FiraCode*.ttf' -o -name 'FiraCode*.otf' \) -print -quit 2>/dev/null)" ]; then
+    ok "Шрифт FiraCode Nerd Font уже установлен — пропускаем скачивание"
+    info "Установленные варианты:"
+    fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+
+    echo
+    configure_gnome_terminal_font
+    echo
+    ok "Шрифт уже установлен (пропущено скачивание)."
 else
-    warn "gsettings недоступен (не GNOME / нет графической сессии)"
-    warn "Настройте шрифт терминала вручную: FiraCode Nerd Font 11"
+    # ---- Скачивание ----
+    info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
+    curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
+    ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
+
+    # ---- Распаковка ----
+    info "Распаковка архива..."
+    mkdir -p "${TMP_DIR}/extracted"
+    unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
+
+    # ---- Копирование шрифтов ----
+    info "Копирование шрифтов в ${FONTS_DIR}..."
+    mkdir -p "${FONTS_DIR}"
+
+    # Копируем только .ttf и .otf, чтобы не засорять папку README и лицензиями
+    find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+        -exec cp -f {} "${FONTS_DIR}/" \;
+
+    ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
+
+    # ---- Обновление кэша шрифтов ----
+    info "Обновление кэша шрифтов (fc-cache)..."
+    fc-cache -f >/dev/null 2>&1 || warn "fc-cache завершился с ошибкой — шрифты могут не подхватиться"
+    ok "Кэш шрифтов обновлён."
+
+    # ---- Итог ----
+    info "Установленные шрифты FiraCode Nerd Font:"
+    fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+
+    echo
+    configure_gnome_terminal_font
+    echo
+    ok "Шрифт установлен!"
 fi
-
-echo
-ok "Шрифт установлен!"
-
 
 # ================= ZSH =================
 
