@@ -9,7 +9,7 @@ if command -v apt-get >/dev/null 2>&1; then
     # Ubuntu/Debian
     # Ускоряем apt, отключая рекомендации
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends sudo git curl unzip fontconfig passwd util-linux
+    apt-get install -y -qq --no-install-recommends ca-certificates sudo git curl unzip fontconfig passwd util-linux
 elif command -v dnf >/dev/null 2>&1; then
     # Fedora
     dnf install -y sudo git curl unzip fontconfig shadow-utils util-linux
