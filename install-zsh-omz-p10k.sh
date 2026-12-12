@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Установка шрифта FiraCode Nerd Font в пользовательскую папку шрифтов
+# Установка шрифта FiraCode Nerd Font + zsh + Oh My Zsh + powerlevel10k
 #
 
 set -euo pipefail
@@ -10,6 +10,9 @@ FONT_VERSION="v3.5.1"
 FONT_NAME="FiraCode"
 FONT_ZIP="${FONT_NAME}.zip"
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/${FONT_VERSION}/${FONT_ZIP}"
+# SHA256 архива (оставьте пустым, чтобы отключить проверку)
+# Получить: curl -fsSL "$FONT_URL" | sha256sum
+FONT_SHA256=""
 FONTS_DIR="${HOME}/.local/share/fonts"
 TMP_DIR="$(mktemp -d)"
 
@@ -19,6 +22,9 @@ ZSH_THEME_NAME="powerlevel10k/powerlevel10k"
 P10K_REPO="https://github.com/romkatv/powerlevel10k.git"
 OMZ_INSTALL_URL="https://raw.github.com/robbyrussell/oh-my-zsh/master/tools/install.sh"
 TARGET_USER="${SUDO_USER:-${USER}}"
+
+# ---- Каталог, из которого запущен скрипт (для поиска .p10k.zsh рядом) ----
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 
 # ---- Цветной вывод ----
@@ -33,52 +39,116 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# ---- Проверка зависимостей. Программы curl unzip fc-cache git должны быть установлены ----
-for cmd in curl unzip fc-cache git; do
+# ---- #1: показываем строку при ошибке (для отладки) ----
+trap 'err "Скрипт прерван на строке $LINENO (код $?)"' ERR
+
+# ---- Не позволяем запускать от root напрямую (без sudo) ----
+if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
+    err "Не запускайте скрипт от root напрямую (в т.ч. через 'sudo bash ...')."
+    err "Запустите как обычный пользователь: bash install-zsh-omz-p10k.sh"
+    exit 1
+fi
+
+# ---- #5: проверка зависимостей (sudo тоже) ----
+for cmd in curl unzip fc-cache git sudo; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
         err "Не найдена команда '${cmd}'. Установите её и повторите."
         exit 1
     fi
 done
 
-# ---- Скачивание ----
-info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
-curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
-ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
 
-# ---- Распаковка ----
-info "Распаковка архива..."
-mkdir -p "${TMP_DIR}/extracted"
-unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
+# ================= ШРИФТ =================
 
-# ---- Копирование шрифтов ----
-info "Копирование шрифтов в ${FONTS_DIR}..."
-mkdir -p "${FONTS_DIR}"
+# ---- Настройка шрифта терминала (только GNOME) ----
+configure_gnome_terminal_font() {
+    if command -v gsettings >/dev/null 2>&1; then
+        if gsettings get org.gnome.desktop.interface monospace-font-name >/dev/null 2>&1; then
+            if gsettings set org.gnome.desktop.interface monospace-font-name 'FiraCode Nerd Font 11' 2>/dev/null; then
+                ok "Шрифт терминала (GNOME) настроен: FiraCode Nerd Font 11"
+            else
+                warn "gsettings не сработал — настройте шрифт терминала вручную"
+            fi
+        else
+            warn "gsettings есть, но GNOME-настройки недоступны (не GNOME?)"
+            warn "Настройте шрифт терминала вручную: FiraCode Nerd Font 11"
+        fi
+    else
+        warn "gsettings недоступен (не GNOME / нет графической сессии)"
+        warn "Настройте шрифт терминала вручную: FiraCode Nerd Font 11"
+    fi
+}
 
-# Копируем только .ttf и .otf, чтобы не засорять папку README и лицензиями
-find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
-    -exec cp -f {} "${FONTS_DIR}/" \;
+# ---- #7: секция шрифта в отдельной функции (сбой шрифта не валит установку) ----
+install_font() (
+    set -euo pipefail
+    trap 'err "install_font: ошибка на строке $LINENO (код $?)"' ERR
 
-ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
+    # Проверка через find: fc-list под set -o pipefail возвращает 1 из-за
+    # warning'ов fontconfig, и проверка ложно даёт "не установлен".
+    if [ -n "$(find "${FONTS_DIR}" -maxdepth 1 -type f \( -name 'FiraCode*.ttf' -o -name 'FiraCode*.otf' \) -print -quit 2>/dev/null)" ]; then
+        ok "Шрифт FiraCode Nerd Font уже установлен — пропускаем скачивание"
+        info "Установленные варианты:"
+        fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
 
-# ---- Обновление кэша шрифтов ----
-info "Обновление кэша шрифтов (fc-cache)..."
-fc-cache -fv >/dev/null
-ok "Кэш шрифтов обновлён."
+        echo
+        configure_gnome_terminal_font
+        echo
+        ok "Шрифт уже установлен (пропущено скачивание)."
+    else
+        # ---- Скачивание ----
+        info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
+        curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
+        ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
 
-# ---- Итог ----
-info "Установленные шрифты FiraCode Nerd Font:"
-fc-list | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || warn "Шрифты не найдены в кэше — проверьте ${FONTS_DIR}"
+        # ---- #2: проверка контрольной суммы (если задана) ----
+        if [ -n "${FONT_SHA256}" ]; then
+            info "Проверка контрольной суммы..."
+            if ! echo "${FONT_SHA256}  ${TMP_DIR}/${FONT_ZIP}" | sha256sum -c - >/dev/null 2>&1; then
+                err "Контрольная сумма не совпала — архив повреждён"
+                exit 1
+            fi
+            ok "Контрольная сумма совпала"
+        fi
 
-echo
-info "Устанавливаем шрифт FiraCode Nerd Font Regular 11 для терминала" 
-gsettings set org.gnome.desktop.interface monospace-font-name 'FiraCode Nerd Font 11'
+        # ---- Распаковка ----
+        info "Распаковка архива..."
+        mkdir -p "${TMP_DIR}/extracted"
+        unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
 
-echo
-ok "Готово!"
+        # ---- Копирование шрифтов ----
+        info "Копирование шрифтов в ${FONTS_DIR}..."
+        mkdir -p "${FONTS_DIR}"
+
+        find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+            -exec cp -f {} "${FONTS_DIR}/" \;
+
+        ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
+
+        # ---- Обновление кэша шрифтов ----
+        info "Обновление кэша шрифтов (fc-cache)..."
+        fc-cache -f >/dev/null 2>&1 || warn "fc-cache завершился с ошибкой — шрифты могут не подхватиться"
+        ok "Кэш шрифтов обновлён."
+
+        # ---- Итог ----
+        info "Установленные шрифты FiraCode Nerd Font:"
+        fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+
+        echo
+        configure_gnome_terminal_font
+        echo
+        ok "Шрифт установлен!"
+    fi
+)
+
+# ---- #7: сбой шрифта не валит установку zsh ----
+if ! install_font; then
+    warn "Не удалось установить шрифт — продолжаем установку zsh без него"
+    warn "Установите шрифт вручную: https://github.com/ryanoasis/nerd-fonts/releases"
+fi
 
 
-# Установка zsh, Oh My Zsh и темы powerlevel10k
+# ================= ZSH =================
 
 # ---- 1. Установка zsh ----
 if command -v zsh >/dev/null 2>&1; then
@@ -95,8 +165,13 @@ CURRENT_SHELL="$(getent passwd "${TARGET_USER}" | cut -d: -f7)"
 if [ "${CURRENT_SHELL}" = "/bin/zsh" ] || [ "${CURRENT_SHELL}" = "/usr/bin/zsh" ]; then
     ok "Оболочка по умолчанию уже zsh (${CURRENT_SHELL})"
 else
-    info "Смена оболочки по умолчанию для пользователя '${TARGET_USER}' на /bin/zsh..."
-    # chsh требует пароль пользователя, поэтому запускаем от имени владельца аккаунта
+    info "Смена оболочки по умолчанию для '${TARGET_USER}' на /bin/zsh..."
+
+    # ---- #3: страховка — добавляем /bin/zsh в /etc/shells ----
+    if ! grep -qx '/bin/zsh' /etc/shells 2>/dev/null; then
+        echo '/bin/zsh' | sudo tee -a /etc/shells >/dev/null
+    fi
+
     sudo chsh -s /bin/zsh "${TARGET_USER}"
     ok "Оболочка по умолчанию изменена на /bin/zsh (вступит в силу после повторного входа)"
 fi
@@ -132,7 +207,6 @@ else
 fi
 
 
-
 # ---- 5. Настройка ZSH_THEME в ~/.zshrc ----
 ZSHRC="${HOME}/.zshrc"
 
@@ -141,61 +215,121 @@ if [ ! -f "${ZSHRC}" ]; then
     cp "${HOME}/.oh-my-zsh/templates/zshrc.zsh-template" "${ZSHRC}"
 fi
 
+# ---- Бэкап .zshrc перед изменениями (страховка от неудачного sed) ----
+BACKUP_FILE="${ZSHRC}.bak.$(date +%Y%m%d-%H%M%S)"
+cp "${ZSHRC}" "${BACKUP_FILE}"
+ok "Бэкап конфига: ${BACKUP_FILE}"
 
-# ---- 6. Устанавливаем тему p10k и добавляем плагины в .zshrc 
-
-# клонируем плагины
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
-git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-
+# ---- #4: чистим старые бэкапы .zshrc (оставляем 5 последних) ----
+ls -t "${HOME}"/.zshrc.bak.* 2>/dev/null | tail -n +6 | xargs -r rm -f || true
 
 info "Установка ZSH_THEME=\"${ZSH_THEME_NAME}\" в ~/.zshrc..."
-sed -i -E "s|^[[:space:]]*#?[[:space:]]*ZSH_THEME=.*|ZSH_THEME=\"${ZSH_THEME_NAME}\"|" "${ZSHRC}"
-
-info "Добавляем плагины zsh-syntax-highlighting zsh-autosuggestions в ~/.zshrc..."
-sed -i 's/^plugins=(.*)/plugins=(git zsh-syntax-highlighting zsh-autosuggestions)/' "${ZSHRC}"
-
-info "Добавляем загрузку файла в текущую оболочку "
-echo "[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh" >> "${ZSHRC}"
-
-
-# ---- 6. Копирование готового конфига .p10k.zsh ----
-
-P10K_CONFIG="${HOME}/.p10k.zsh"
-# путь к  .p10k.zsh на диске
-P10K_CONFIG_SRC="./beautiful-terminal/.p10k.zsh"
-
-
-
-if [ ! -f "${P10K_CONFIG}" ]; then
-    if [ -f "${P10K_CONFIG_SRC}" ]; then
-        info "В репозитории обнаружен готовый конфиг p10k: ${P10K_CONFIG_SRC}"
-        read -r -p "Используем готовый конфиг? [Y/n]: " answer
-
-        case "$answer" in
-            [нН]|[nN])
-                warn "Готовый конфиг не будет использован."
-                ;;
-            *)
-                info "Копирование готового конфига .p10k.zsh..."
-                cp "${P10K_CONFIG_SRC}" "${P10K_CONFIG}"
-                ok "Конфиг .p10k.zsh установлен."
-                ;;
-        esac
-    else
-        err "Исходный файл ${P10K_CONFIG_SRC} не найден! Мастер настройки p10k запустится."
-    fi
+if grep -qE '^[[:space:]]*#?[[:space:]]*ZSH_THEME=' "${ZSHRC}"; then
+    sed -i -E "s|^[[:space:]]*#?[[:space:]]*ZSH_THEME=.*|ZSH_THEME=\"${ZSH_THEME_NAME}\"|" "${ZSHRC}"
 else
-    ok "Конфиг .p10k.zsh уже существует, мастер настройки не запустится."
+    echo "ZSH_THEME=\"${ZSH_THEME_NAME}\"" >> "${ZSHRC}"
+fi
+
+# ---- #6: проверяем, что тема реально установлена ----
+if grep -qF "ZSH_THEME=\"${ZSH_THEME_NAME}\"" "${ZSHRC}"; then
+    ok "ZSH_THEME=\"${ZSH_THEME_NAME}\" установлен"
+else
+    warn "Не удалось установить ZSH_THEME — проверьте ~/.zshrc вручную"
+    warn "Ожидается строка: ZSH_THEME=\"${ZSH_THEME_NAME}\""
 fi
 
 
+# ---- 6. Установка плагинов (идемпотентно) ----
+clone_or_pull() {
+    local url="$1" dest="$2" name="$3"
+    if [ -d "${dest}/.git" ]; then
+        ok "Плагин '${name}' уже установлен: ${dest}"
+        git -C "${dest}" pull --ff-only -q || warn "Не удалось обновить '${name}' (пропускаем)"
+    else
+        info "Клонирование плагина '${name}'..."
+        mkdir -p "$(dirname "${dest}")"
+        git clone --depth=1 "${url}" "${dest}"
+        ok "Плагин '${name}' установлен."
+    fi
+}
+
+clone_or_pull \
+    "https://github.com/zsh-users/zsh-syntax-highlighting.git" \
+    "${ZSH_CUSTOM_DIR}/plugins/zsh-syntax-highlighting" \
+    "zsh-syntax-highlighting"
+
+clone_or_pull \
+    "https://github.com/zsh-users/zsh-autosuggestions.git" \
+    "${ZSH_CUSTOM_DIR}/plugins/zsh-autosuggestions" \
+    "zsh-autosuggestions"
 
 
+# ---- 7. Прописываем плагины в ~/.zshrc (не ломая существующие) ----
+info "Прописываем плагины в ~/.zshrc..."
+if grep -qE '^plugins=\(.*zsh-syntax-highlighting' "${ZSHRC}"; then
+    ok "Плагины уже прописаны в ~/.zshrc"
+elif grep -qE '^plugins=\(' "${ZSHRC}"; then
+    sed -i -E 's/^plugins=\(([^)]*)\)/plugins=(\1 zsh-syntax-highlighting zsh-autosuggestions)/' "${ZSHRC}"
+
+    if grep -qE '^plugins=\(.*zsh-syntax-highlighting' "${ZSHRC}"; then
+        ok "Плагины добавлены к существующему списку"
+    else
+        warn "Не удалось обновить plugins=(...) автоматически (возможно, он на нескольких строках)"
+        warn "Добавьте вручную в ~/.zshrc: zsh-syntax-highlighting zsh-autosuggestions"
+    fi
+else
+    echo 'plugins=(git zsh-syntax-highlighting zsh-autosuggestions)' >> "${ZSHRC}"
+    ok "Создана строка plugins=(...) с нужными плагинами"
+fi
+
+
+# ---- 8. Добавление загрузки ~/.p10k.zsh (идемпотентно) ----
+if grep -q 'p10k.zsh' "${ZSHRC}"; then
+    ok "Загрузка ~/.p10k.zsh уже прописана в ~/.zshrc"
+else
+    echo '[[ -f ~/.p10k.zsh ]] && source ~/.p10k.zsh' >> "${ZSHRC}"
+    ok "Добавлена загрузка ~/.p10k.zsh"
+fi
+
+
+# ---- 9. Копирование готового конфига .p10k.zsh ----
+P10K_CONFIG="${HOME}/.p10k.zsh"
+P10K_CONFIG_SRC="${SCRIPT_DIR}/.p10k.zsh"
+
+if [ -f "${P10K_CONFIG}" ]; then
+    ok "Конфиг .p10k.zsh уже существует, мастер настройки не запустится."
+elif [ -f "${P10K_CONFIG_SRC}" ]; then
+    info "Найден готовый конфиг p10k: ${P10K_CONFIG_SRC}"
+    read -r -p "Используем готовый конфиг? [Y/n]: " answer || answer="y"
+
+    case "${answer}" in
+        [нН]|[nN])
+            warn "Готовый конфиг не будет использован."
+            ;;
+        *)
+            info "Копирование готового конфига .p10k.zsh..."
+            cp "${P10K_CONFIG_SRC}" "${P10K_CONFIG}"
+            ok "Конфиг .p10k.zsh установлен."
+            ;;
+    esac
+else
+    warn "Готовый .p10k.zsh не найден: ${P10K_CONFIG_SRC}"
+    warn "После установки запустите 'p10k configure' для настройки темы."
+fi
+
+
+# ---- Итог ----
 echo
 ok "Установка терминала завершена!"
 cat <<EOF
-    Внимание! Настройки вступят в силу после перезагрузки.
-    Для изменения внешнего вида p10k под себя запустите комаду: p10k configure
-EOF
 
+    Внимание! Настройки вступят в силу после перезагрузки
+    (или после выхода и повторного входа в систему).
+
+    Для настройки внешнего вида p10k запустите:
+        p10k configure
+
+    Бэкап вашего .zshrc сохранён в:
+        ${BACKUP_FILE}
+
+EOF
