@@ -36,9 +36,6 @@ P10K_REPO="https://github.com/romkatv/powerlevel10k.git"
 OMZ_INSTALL_URL="https://raw.github.com/robbyrussell/oh-my-zsh/master/tools/install.sh"
 TARGET_USER="${SUDO_USER:-${USER}}"
 
-# ---- Каталог, из которого запущен скрипт (для поиска .p10k.zsh рядом) ----
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
 
 # ---- Цветной вывод ----
 info()  { printf '\033[1;34m[INFO]\033[0m  %s\n' "$*"; }
