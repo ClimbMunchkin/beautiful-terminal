@@ -10,6 +10,9 @@ FONT_VERSION="v3.5.1"
 FONT_NAME="FiraCode"
 FONT_ZIP="${FONT_NAME}.zip"
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/${FONT_VERSION}/${FONT_ZIP}"
+# SHA256 архива (оставьте пустым, чтобы отключить проверку)
+# Получить: curl -fsSL "$FONT_URL" | sha256sum
+FONT_SHA256=""
 FONTS_DIR="${HOME}/.local/share/fonts"
 TMP_DIR="$(mktemp -d)"
 
@@ -36,6 +39,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# ---- #1: показываем строку при ошибке (для отладки) ----
+trap 'err "Скрипт прерван на строке $LINENO (код $?)"' ERR
+
 # ---- Не позволяем запускать от root напрямую (без sudo) ----
 if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     err "Не запускайте скрипт от root напрямую (в т.ч. через 'sudo bash ...')."
@@ -43,13 +49,14 @@ if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     exit 1
 fi
 
-# ---- Проверка зависимостей ----
-for cmd in curl unzip fc-cache git; do
+# ---- #5: проверка зависимостей (sudo тоже) ----
+for cmd in curl unzip fc-cache git sudo; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
         err "Не найдена команда '${cmd}'. Установите её и повторите."
         exit 1
     fi
 done
+
 
 # ================= ШРИФТ =================
 
@@ -72,53 +79,74 @@ configure_gnome_terminal_font() {
     fi
 }
 
-# ---- Проверка: не установлен ли уже шрифт? (через find, без shopt) ----
-# Используем find вместо fc-list | grep, потому что fc-list под set -o pipefail
-# возвращает 1 при warning'ах fontconfig, и проверка ложно даёт "не установлен".
-if [ -n "$(find "${FONTS_DIR}" -maxdepth 1 -type f \( -name 'FiraCode*.ttf' -o -name 'FiraCode*.otf' \) -print -quit 2>/dev/null)" ]; then
-    ok "Шрифт FiraCode Nerd Font уже установлен — пропускаем скачивание"
-    info "Установленные варианты:"
-    fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+# ---- #7: секция шрифта в отдельной функции (сбой шрифта не валит установку) ----
+install_font() (
+    set -euo pipefail
+    trap 'err "install_font: ошибка на строке $LINENO (код $?)"' ERR
 
-    echo
-    configure_gnome_terminal_font
-    echo
-    ok "Шрифт уже установлен (пропущено скачивание)."
-else
-    # ---- Скачивание ----
-    info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
-    curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
-    ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
+    # Проверка через find: fc-list под set -o pipefail возвращает 1 из-за
+    # warning'ов fontconfig, и проверка ложно даёт "не установлен".
+    if [ -n "$(find "${FONTS_DIR}" -maxdepth 1 -type f \( -name 'FiraCode*.ttf' -o -name 'FiraCode*.otf' \) -print -quit 2>/dev/null)" ]; then
+        ok "Шрифт FiraCode Nerd Font уже установлен — пропускаем скачивание"
+        info "Установленные варианты:"
+        fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
 
-    # ---- Распаковка ----
-    info "Распаковка архива..."
-    mkdir -p "${TMP_DIR}/extracted"
-    unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
+        echo
+        configure_gnome_terminal_font
+        echo
+        ok "Шрифт уже установлен (пропущено скачивание)."
+    else
+        # ---- Скачивание ----
+        info "Скачивание шрифта ${FONT_ZIP} (${FONT_VERSION})..."
+        curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
+        ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
 
-    # ---- Копирование шрифтов ----
-    info "Копирование шрифтов в ${FONTS_DIR}..."
-    mkdir -p "${FONTS_DIR}"
+        # ---- #2: проверка контрольной суммы (если задана) ----
+        if [ -n "${FONT_SHA256}" ]; then
+            info "Проверка контрольной суммы..."
+            if ! echo "${FONT_SHA256}  ${TMP_DIR}/${FONT_ZIP}" | sha256sum -c - >/dev/null 2>&1; then
+                err "Контрольная сумма не совпала — архив повреждён"
+                exit 1
+            fi
+            ok "Контрольная сумма совпала"
+        fi
 
-    # Копируем только .ttf и .otf, чтобы не засорять папку README и лицензиями
-    find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
-        -exec cp -f {} "${FONTS_DIR}/" \;
+        # ---- Распаковка ----
+        info "Распаковка архива..."
+        mkdir -p "${TMP_DIR}/extracted"
+        unzip -q "${TMP_DIR}/${FONT_ZIP}" -d "${TMP_DIR}/extracted"
 
-    ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
+        # ---- Копирование шрифтов ----
+        info "Копирование шрифтов в ${FONTS_DIR}..."
+        mkdir -p "${FONTS_DIR}"
 
-    # ---- Обновление кэша шрифтов ----
-    info "Обновление кэша шрифтов (fc-cache)..."
-    fc-cache -f >/dev/null 2>&1 || warn "fc-cache завершился с ошибкой — шрифты могут не подхватиться"
-    ok "Кэш шрифтов обновлён."
+        find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+            -exec cp -f {} "${FONTS_DIR}/" \;
 
-    # ---- Итог ----
-    info "Установленные шрифты FiraCode Nerd Font:"
-    fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+        ok "Скопировано файлов: $(find "${TMP_DIR}/extracted" -type f \( -iname '*.ttf' -o -iname '*.otf' \) | wc -l)"
 
-    echo
-    configure_gnome_terminal_font
-    echo
-    ok "Шрифт установлен!"
+        # ---- Обновление кэша шрифтов ----
+        info "Обновление кэша шрифтов (fc-cache)..."
+        fc-cache -f >/dev/null 2>&1 || warn "fc-cache завершился с ошибкой — шрифты могут не подхватиться"
+        ok "Кэш шрифтов обновлён."
+
+        # ---- Итог ----
+        info "Установленные шрифты FiraCode Nerd Font:"
+        fc-list 2>/dev/null | grep -i "FiraCode Nerd Font" | sed 's/^/    /' || true
+
+        echo
+        configure_gnome_terminal_font
+        echo
+        ok "Шрифт установлен!"
+    fi
+)
+
+# ---- #7: сбой шрифта не валит установку zsh ----
+if ! install_font; then
+    warn "Не удалось установить шрифт — продолжаем установку zsh без него"
+    warn "Установите шрифт вручную: https://github.com/ryanoasis/nerd-fonts/releases"
 fi
+
 
 # ================= ZSH =================
 
@@ -138,7 +166,12 @@ if [ "${CURRENT_SHELL}" = "/bin/zsh" ] || [ "${CURRENT_SHELL}" = "/usr/bin/zsh" 
     ok "Оболочка по умолчанию уже zsh (${CURRENT_SHELL})"
 else
     info "Смена оболочки по умолчанию для '${TARGET_USER}' на /bin/zsh..."
-    # chsh требует пароль пользователя, поэтому запускаем от имени владельца аккаунта
+
+    # ---- #3: страховка — добавляем /bin/zsh в /etc/shells ----
+    if ! grep -qx '/bin/zsh' /etc/shells 2>/dev/null; then
+        echo '/bin/zsh' | sudo tee -a /etc/shells >/dev/null
+    fi
+
     sudo chsh -s /bin/zsh "${TARGET_USER}"
     ok "Оболочка по умолчанию изменена на /bin/zsh (вступит в силу после повторного входа)"
 fi
@@ -187,12 +220,22 @@ BACKUP_FILE="${ZSHRC}.bak.$(date +%Y%m%d-%H%M%S)"
 cp "${ZSHRC}" "${BACKUP_FILE}"
 ok "Бэкап конфига: ${BACKUP_FILE}"
 
+# ---- #4: чистим старые бэкапы .zshrc (оставляем 5 последних) ----
+ls -t "${HOME}"/.zshrc.bak.* 2>/dev/null | tail -n +6 | xargs -r rm -f || true
+
 info "Установка ZSH_THEME=\"${ZSH_THEME_NAME}\" в ~/.zshrc..."
 if grep -qE '^[[:space:]]*#?[[:space:]]*ZSH_THEME=' "${ZSHRC}"; then
     sed -i -E "s|^[[:space:]]*#?[[:space:]]*ZSH_THEME=.*|ZSH_THEME=\"${ZSH_THEME_NAME}\"|" "${ZSHRC}"
 else
-    # Строки ZSH_THEME= в конфиге нет — добавляем
     echo "ZSH_THEME=\"${ZSH_THEME_NAME}\"" >> "${ZSHRC}"
+fi
+
+# ---- #6: проверяем, что тема реально установлена ----
+if grep -qF "ZSH_THEME=\"${ZSH_THEME_NAME}\"" "${ZSHRC}"; then
+    ok "ZSH_THEME=\"${ZSH_THEME_NAME}\" установлен"
+else
+    warn "Не удалось установить ZSH_THEME — проверьте ~/.zshrc вручную"
+    warn "Ожидается строка: ZSH_THEME=\"${ZSH_THEME_NAME}\""
 fi
 
 
@@ -225,21 +268,16 @@ clone_or_pull \
 info "Прописываем плагины в ~/.zshrc..."
 if grep -qE '^plugins=\(.*zsh-syntax-highlighting' "${ZSHRC}"; then
     ok "Плагины уже прописаны в ~/.zshrc"
-
 elif grep -qE '^plugins=\(' "${ZSHRC}"; then
-    # Строка plugins=(...) есть — добавляем в конец списка, НЕ затирая пользовательские
     sed -i -E 's/^plugins=\(([^)]*)\)/plugins=(\1 zsh-syntax-highlighting zsh-autosuggestions)/' "${ZSHRC}"
 
-    # Проверяем, что sed реально сработал (иначе список мог быть на нескольких строках)
     if grep -qE '^plugins=\(.*zsh-syntax-highlighting' "${ZSHRC}"; then
         ok "Плагины добавлены к существующему списку"
     else
         warn "Не удалось обновить plugins=(...) автоматически (возможно, он на нескольких строках)"
         warn "Добавьте вручную в ~/.zshrc: zsh-syntax-highlighting zsh-autosuggestions"
     fi
-
 else
-    # Строки plugins=(...) нет — создаём
     echo 'plugins=(git zsh-syntax-highlighting zsh-autosuggestions)' >> "${ZSHRC}"
     ok "Создана строка plugins=(...) с нужными плагинами"
 fi
@@ -256,14 +294,12 @@ fi
 
 # ---- 9. Копирование готового конфига .p10k.zsh ----
 P10K_CONFIG="${HOME}/.p10k.zsh"
-# Ищем .p10k.zsh рядом со скриптом (независимо от текущего каталога)
 P10K_CONFIG_SRC="${SCRIPT_DIR}/.p10k.zsh"
 
 if [ -f "${P10K_CONFIG}" ]; then
     ok "Конфиг .p10k.zsh уже существует, мастер настройки не запустится."
 elif [ -f "${P10K_CONFIG_SRC}" ]; then
     info "Найден готовый конфиг p10k: ${P10K_CONFIG_SRC}"
-    # || answer="y" — на случай неинтерактивного запуска (curl | bash, CI) без падения
     read -r -p "Используем готовый конфиг? [Y/n]: " answer || answer="y"
 
     case "${answer}" in
