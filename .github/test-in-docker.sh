@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
 set -e
 
-# 1. Установка зависимостей
-apt-get update
-apt-get install -y sudo git curl unzip fontconfig
+echo "=== Установка зависимостей ==="
+if command -v apt-get >/dev/null 2>&1; then
+    apt-get update
+    # Ubuntu/Debian
+    apt-get install -y sudo git curl unzip fontconfig passwd util-linux
+elif command -v dnf >/dev/null 2>&1; then
+    # Fedora
+    dnf install -y sudo git curl unzip fontconfig shadow-utils util-linux
+elif command -v pacman >/dev/null 2>&1; then
+    # Arch Linux
+    pacman -Sy --noconfirm
+    pacman -S --noconfirm sudo git curl unzip fontconfig shadow util-linux
+fi
 
-# 2. Создание пользователя
+echo "=== Создание тестового пользователя ==="
 useradd -m -s /bin/bash testuser
 echo "testuser ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 chown -R testuser:testuser /app
@@ -28,8 +38,6 @@ su - testuser -c "cd /app && yes n | bash install-zsh-omz-p10k.sh"
 echo "--- Проверяем результат установки ---"
 assert "getent passwd testuser | grep -q /bin/zsh" "Оболочка по умолчанию изменена на /bin/zsh"
 assert "[ -d /home/testuser/.oh-my-zsh ]" "Директория Oh My Zsh создана"
-
-# Здесь одинарные кавычки внутри двойных работают идеально
 assert "grep -q 'ZSH_THEME=\"powerlevel10k/powerlevel10k\"' /home/testuser/.zshrc" "Тема p10k прописана в .zshrc"
 
 if su - testuser -c "fc-list | grep -qi 'FiraCode Nerd Font'"; then
@@ -38,7 +46,6 @@ else
     echo "❌ [FAIL] Шрифт FiraCode Nerd Font установлен"
     exit 1
 fi
-
 
 echo "======================================="
 echo "=== ЭТАП 2: ТЕСТ УДАЛЕНИЯ ==="
