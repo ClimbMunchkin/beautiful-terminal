@@ -53,9 +53,9 @@ echo "Ваша оболочка будет изменена обратно на 
 echo "Ваш файл ~/.zshrc будет сохранен как ~/.zshrc.uninstalled.bak"
 echo ""
 
-# Определяем, откуда читать: с клавиатуры (если есть) или из пайпа (CI)
+# По умолчанию читаем из stdin, но если /dev/tty реально доступен — переключаемся на него
 INPUT_SOURCE="/dev/stdin"
-[ -c /dev/tty ] && INPUT_SOURCE="/dev/tty"
+(true < /dev/tty) 2>/dev/null && INPUT_SOURCE="/dev/tty"
 
 read -r -p "Вы уверены, что хотите продолжить? [y/N]: " confirm < "$INPUT_SOURCE" || confirm="n"
 case "${confirm}" in
