@@ -76,7 +76,7 @@ update_package_list() {
 install_package() {
     local pkg="$1"
     if [ "${PKG_MANAGER}" = "apt" ]; then
-        sudo apt-get install -y "$pkg" >/dev/null
+        sudo apt-get install -y --no-install-recommends "$pkg" >/dev/null
     elif [ "${PKG_MANAGER}" = "dnf" ]; then
         sudo dnf install -y "$pkg" >/dev/null
     elif [ "${PKG_MANAGER}" = "pacman" ]; then

@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 set -e
 
+# Отключаем интерактивные вопросы (ускоряет работу apt)
+export DEBIAN_FRONTEND=noninteractive
+
 echo "=== Установка зависимостей ==="
 if command -v apt-get >/dev/null 2>&1; then
-    apt-get update
     # Ubuntu/Debian
-    apt-get install -y sudo git curl unzip fontconfig passwd util-linux
+    # Ускоряем apt, отключая рекомендации
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends sudo git curl unzip fontconfig passwd util-linux
 elif command -v dnf >/dev/null 2>&1; then
     # Fedora
     dnf install -y sudo git curl unzip fontconfig shadow-utils util-linux
@@ -20,7 +24,7 @@ useradd -m -s /bin/bash testuser
 echo "testuser ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 chown -R testuser:testuser /app
 
-# 3. Функция проверки
+# Функция проверки
 assert() {
   if eval "$1"; then
     echo "✅ [OK] $2"
