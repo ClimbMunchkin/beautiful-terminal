@@ -148,7 +148,7 @@ bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
 - **`trap ERR`** — при ошибке печатает номер строки
 - **Сбой шрифта не валит установку** zsh: `install_font` выполняется в подоболочке, и если что-то пошло не так — установка продолжается без шрифта
 
----
+
 
 ## 🎛️ После установки
 
@@ -158,6 +158,13 @@ bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
 
 ```bash
 p10k configure
+```
+
+## Как полностью удалить терминал?
+Если вы хотите вернуть всё как было (стандартный bash, удалить zsh и шрифты), запустите:
+
+```bash
+bash ~/beautiful-terminal/uninstall-zsh-omz-p10k.sh
 ```
 
 ---
