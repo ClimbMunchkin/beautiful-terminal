@@ -350,7 +350,6 @@ fi
 
 # ---- 9. Копирование готового конфига .p10k.zsh ----
 P10K_CONFIG="${HOME}/.p10k.zsh"
-P10K_CONFIG_SRC="${SCRIPT_DIR}/.p10k.zsh"
 P10K_URL="https://raw.githubusercontent.com/ClimbMunchkin/beautiful-terminal/master/.p10k.zsh"
 
 if [ -f "${P10K_CONFIG}" ]; then
