@@ -40,7 +40,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# ---- #1: показываем строку при ошибке (для отладки) ----
+# ---- Показываем строку при ошибке (для отладки) ----
 trap 'err "Скрипт прерван на строке $LINENO (код $?)"' ERR
 
 # ---- Не позволяем запускать от root напрямую (без sudo) ----
@@ -50,7 +50,7 @@ if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     exit 1
 fi
 
-# ---- #5: проверка зависимостей (sudo тоже) ----
+# ---- Проверка зависимостей (sudo тоже) ----
 for cmd in curl unzip fc-cache git sudo; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
         err "Не найдена команда '${cmd}'. Установите её и повторите."
@@ -80,7 +80,7 @@ configure_gnome_terminal_font() {
     fi
 }
 
-# ---- #7: секция шрифта в отдельной функции (сбой шрифта не валит установку) ----
+# ---- Секция шрифта в отдельной функции (сбой шрифта не валит установку) ----
 install_font() (
     set -euo pipefail
     trap 'err "install_font: ошибка на строке $LINENO (код $?)"' ERR
@@ -102,7 +102,7 @@ install_font() (
         curl -fL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${FONT_ZIP}" "${FONT_URL}"
         ok "Архив скачан: ${TMP_DIR}/${FONT_ZIP}"
 
-        # ---- #2: проверка контрольной суммы (если задана) ----
+        # ---- Проверка контрольной суммы (если задана) ----
         if [ -n "${FONT_SHA256}" ]; then
             info "Проверка контрольной суммы..."
             if ! echo "${FONT_SHA256}  ${TMP_DIR}/${FONT_ZIP}" | sha256sum -c - >/dev/null 2>&1; then
@@ -142,7 +142,7 @@ install_font() (
     fi
 )
 
-# ---- #7: сбой шрифта не валит установку zsh ----
+# ---- Сбой шрифта не валит установку zsh ----
 if ! install_font; then
     warn "Не удалось установить шрифт — продолжаем установку zsh без него"
     warn "Установите шрифт вручную: https://github.com/ryanoasis/nerd-fonts/releases"
@@ -168,7 +168,7 @@ if [ "${CURRENT_SHELL}" = "/bin/zsh" ] || [ "${CURRENT_SHELL}" = "/usr/bin/zsh" 
 else
     info "Смена оболочки по умолчанию для '${TARGET_USER}' на /bin/zsh..."
 
-    # ---- #3: страховка — добавляем /bin/zsh в /etc/shells ----
+    # ---- Страховка — добавляем /bin/zsh в /etc/shells ----
     if ! grep -qx '/bin/zsh' /etc/shells 2>/dev/null; then
         echo '/bin/zsh' | sudo tee -a /etc/shells >/dev/null
     fi
@@ -221,8 +221,14 @@ BACKUP_FILE="${ZSHRC}.bak.$(date +%Y%m%d-%H%M%S)"
 cp "${ZSHRC}" "${BACKUP_FILE}"
 ok "Бэкап конфига: ${BACKUP_FILE}"
 
-# ---- #4: чистим старые бэкапы .zshrc (оставляем 5 последних) ----
-ls -t "${HOME}"/.zshrc.bak.* 2>/dev/null | tail -n +6 | xargs -r rm -f || true
+# ---- Чистим старые бэкапы .zshrc (оставляем 5 последних) ----
+mapfile -t _old_backups < <(find "${HOME}" -maxdepth 1 -type f -name '.zshrc.bak.*' -printf '%f\n' 2>/dev/null | sort -r)
+if [ ${#_old_backups[@]} -gt 5 ]; then
+    for f in "${_old_backups[@]:5}"; do
+        rm -f "${HOME}/${f}"
+    done
+    ok "Удалено старых бэкапов: $((${#_old_backups[@]} - 5))"
+fi
 
 info "Установка ZSH_THEME=\"${ZSH_THEME_NAME}\" в ~/.zshrc..."
 if grep -qE '^[[:space:]]*#?[[:space:]]*ZSH_THEME=' "${ZSHRC}"; then
@@ -231,7 +237,7 @@ else
     echo "ZSH_THEME=\"${ZSH_THEME_NAME}\"" >> "${ZSHRC}"
 fi
 
-# ---- #6: проверяем, что тема реально установлена ----
+# ---- Проверяем, что тема реально установлена ----
 if grep -qF "ZSH_THEME=\"${ZSH_THEME_NAME}\"" "${ZSHRC}"; then
     ok "ZSH_THEME=\"${ZSH_THEME_NAME}\" установлен"
 else
