@@ -351,26 +351,24 @@ fi
 # ---- 9. Копирование готового конфига .p10k.zsh ----
 P10K_CONFIG="${HOME}/.p10k.zsh"
 P10K_CONFIG_SRC="${SCRIPT_DIR}/.p10k.zsh"
+P10K_URL="https://raw.githubusercontent.com/ClimbMunchkin/beautiful-terminal/master/.p10k.zsh"
 
 if [ -f "${P10K_CONFIG}" ]; then
     ok "Конфиг .p10k.zsh уже существует, мастер настройки не запустится."
-elif [ -f "${P10K_CONFIG_SRC}" ]; then
-    info "Найден готовый конфиг p10k: ${P10K_CONFIG_SRC}"
-    read -r -p "Используем готовый конфиг? [Y/n]: " answer || answer="y"
-
-    case "${answer}" in
-        [нН]|[nN])
-            warn "Готовый конфиг не будет использован."
-            ;;
-        *)
-            info "Копирование готового конфига .p10k.zsh..."
-            cp "${P10K_CONFIG_SRC}" "${P10K_CONFIG}"
-            ok "Конфиг .p10k.zsh установлен."
-            ;;
-    esac
 else
-    warn "Готовый .p10k.zsh не найден: ${P10K_CONFIG_SRC}"
-    warn "После установки запустите 'p10k configure' для настройки темы."
+    info "Скачивание готового конфига p10k..."
+    if curl -fsSL -o "${TMP_DIR}/.p10k.zsh" "${P10K_URL}"; then
+        read -r -p "Используем готовый конфиг p10k? [Y/n]: " answer || answer="y"
+        case "${answer}" in
+            [нН]|[nN]) warn "Готовый конфиг не будет использован." ;;
+            *) 
+                cp "${TMP_DIR}/.p10k.zsh" "${P10K_CONFIG}"
+                ok "Конфиг .p10k.zsh установлен."
+                ;;
+        esac
+    else
+        warn "Не удалось скачать конфиг p10k. Запустите 'p10k configure' после установки."
+    fi
 fi
 
 

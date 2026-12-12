@@ -80,8 +80,7 @@
 Скопируйте **одну** команду в терминал и выполните:
 
 ```bash
-git clone https://github.com/ClimbMunchkin/beautiful-terminal.git beautiful-terminal &&
-bash ~/beautiful-terminal/install-zsh-omz-p10k.sh
+sudo -v && curl -fsSL https://raw.githubusercontent.com/ClimbMunchkin/beautiful-terminal/master/install-zsh-omz-p10k.sh | bash
 ```
 
 После завершения **перезагрузитесь** (или выйдите и войдите снова) — настройки вступят в силу.
@@ -155,12 +154,12 @@ p10k configure
 
 ---
 
-## 🗑️ Удаление (Uninstall)
+## 🗑 Удаление (Uninstall)
 
 Если вы захотите вернуть всё как было (стандартный `bash`, удалить `zsh`, `Oh My Zsh` и шрифты), используйте безопасный скрипт удаления:
 
 ```bash
-bash ~/beautiful-terminal/uninstall-zsh-omz-p10k.sh
+sudo -v && curl -fsSL https://raw.githubusercontent.com/ClimbMunchkin/beautiful-terminal/master/uninstall-zsh-omz-p10k.sh | bash
 ```
 
 **Что он делает:**
