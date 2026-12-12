@@ -11,8 +11,11 @@ jobs:
     name: Shellcheck Analysis
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: ludeeus/action-shellcheck@master
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Shellcheck
+        uses: ludeeus/action-shellcheck@master
         with:
           scandir: '.'
           additional_files: 'install-zsh-omz-p10k.sh'
@@ -20,15 +23,18 @@ jobs:
   test-on-ubuntu:
     name: Test Script in Ubuntu Container
     runs-on: ubuntu-latest
-    container:
-      image: ubuntu:22.04
     steps:
-      - uses: actions/checkout@v4
-      - name: Install dependencies
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run install script in Docker
         run: |
-          apt-get update
-          apt-get install -y sudo git curl unzip
-      - name: Run install script (non-interactive)
-        run: |
-          yes n | bash install-zsh-omz-p10k.sh
-        shell: bash
+          docker run --rm \
+            -v "${{ github.workspace }}:/app" \
+            -w /app \
+            ubuntu:22.04 \
+            bash -c "
+              apt-get update &&
+              apt-get install -y sudo git curl unzip &&
+              yes n | bash install-zsh-omz-p10k.sh
+            "
