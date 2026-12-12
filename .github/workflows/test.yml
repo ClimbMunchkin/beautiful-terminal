@@ -18,7 +18,7 @@ jobs:
       - name: Run Shellcheck
         run: shellcheck install-zsh-omz-p10k.sh uninstall-zsh-omz-p10k.sh
 
-  test-on-ubuntu:
+  test-on-linux:
     name: Test on ${{ matrix.os }}
     runs-on: ubuntu-latest
     strategy:
@@ -28,6 +28,7 @@ jobs:
           - ubuntu:22.04
           - ubuntu:24.04
           - ubuntu:26.04  # Новейшая LTS-версия
+          - debian:stable    # Актуальный стабильный Debian 13 (Trixie)
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
