@@ -12,7 +12,8 @@ FONT_ZIP="${FONT_NAME}.zip"
 FONT_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/${FONT_VERSION}/${FONT_ZIP}"
 # SHA256 архива (оставьте пустым, чтобы отключить проверку)
 # Получить: curl -fsSL "$FONT_URL" | sha256sum
-FONT_SHA256=""
+# SHA256 архива FiraCode.zip v3.5.1 (проверка включается автоматически)
+FONT_SHA256="239395BAF60C89B2EAF4862B6B09DB0EF95605CD3E8EEF51C00345822A81A665"
 FONTS_DIR="${HOME}/.local/share/fonts"
 TMP_DIR="$(mktemp -d)"
 
