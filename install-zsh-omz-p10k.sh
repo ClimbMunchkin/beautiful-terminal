@@ -354,7 +354,12 @@ if [ -f "${P10K_CONFIG}" ]; then
 else
     info "Скачивание готового конфига p10k..."
     if curl -fsSL -o "${TMP_DIR}/.p10k.zsh" "${P10K_URL}"; then
-        read -r -p "Используем готовый конфиг p10k? [Y/n]: "  answer < /dev/tty || answer="y"
+
+        # Определяем, откуда читать: с клавиатуры (если есть) или из пайпа (CI)
+        INPUT_SOURCE="/dev/stdin"
+        [ -c /dev/tty ] && INPUT_SOURCE="/dev/tty"
+        
+        read -r -p "Используем готовый конфиг p10k? [Y/n]: " answer < "$INPUT_SOURCE" || answer="y"
         case "${answer}" in
             [нН]|[nN]) warn "Готовый конфиг не будет использован." ;;
             *) 

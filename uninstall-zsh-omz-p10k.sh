@@ -52,8 +52,12 @@ echo "Этот скрипт удалит zsh, Oh My Zsh, powerlevel10k, плаг
 echo "Ваша оболочка будет изменена обратно на /bin/bash."
 echo "Ваш файл ~/.zshrc будет сохранен как ~/.zshrc.uninstalled.bak"
 echo ""
-read -r -p "Вы уверены, что хотите продолжить? [y/N]: " confirm < /dev/tty || confirm="n"
 
+# Определяем, откуда читать: с клавиатуры (если есть) или из пайпа (CI)
+INPUT_SOURCE="/dev/stdin"
+[ -c /dev/tty ] && INPUT_SOURCE="/dev/tty"
+
+read -r -p "Вы уверены, что хотите продолжить? [y/N]: " confirm < "$INPUT_SOURCE" || confirm="n"
 case "${confirm}" in
     [yYдД]) ;;
     *) echo "Отменено."; exit 0 ;;
