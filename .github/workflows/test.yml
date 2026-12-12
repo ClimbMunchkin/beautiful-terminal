@@ -14,11 +14,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install Shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
       - name: Run Shellcheck
-        uses: ludeeus/action-shellcheck@master
-        with:
-          scandir: '.'
-          additional_files: 'install-zsh-omz-p10k.sh'
+        run: shellcheck install-zsh-omz-p10k.sh
 
   test-on-ubuntu:
     name: Test Script in Ubuntu Container
@@ -29,12 +29,16 @@ jobs:
 
       - name: Run install script in Docker
         run: |
-          docker run --rm \
-            -v "${{ github.workspace }}:/app" \
-            -w /app \
-            ubuntu:22.04 \
-            bash -c "
-              apt-get update &&
-              apt-get install -y sudo git curl unzip &&
-              yes n | bash install-zsh-omz-p10k.sh
-            "
+          docker run --rm -v "${{ github.workspace }}:/app" -w /app ubuntu:22.04 bash -c "
+            # 1. Ставим зависимости
+            apt-get update
+            apt-get install -y sudo git curl unzip
+            
+            # 2. Создаем обычного пользователя (чтобы обойти защиту от root в скрипте)
+            useradd -m -s /bin/bash testuser
+            echo 'testuser ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
+            
+            # 3. Даем права на папку и запускаем от имени testuser
+            chown -R testuser:testuser /app
+            su testuser -c 'yes n | bash install-zsh-omz-p10k.sh'
+          "
