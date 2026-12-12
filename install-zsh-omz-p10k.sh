@@ -5,6 +5,18 @@
 
 set -euo pipefail
 
+# ---- Определение пакетного менеджера ----
+if command -v apt-get >/dev/null 2>&1; then
+    PKG_MANAGER="apt"
+elif command -v dnf >/dev/null 2>&1; then
+    PKG_MANAGER="dnf"
+elif command -v pacman >/dev/null 2>&1; then
+    PKG_MANAGER="pacman"
+else
+    echo "❌ Ошибка: Не удалось определить пакетный менеджер (поддерживаются apt, dnf, pacman)." >&2
+    exit 1
+fi
+
 # ---- Параметры скачивания шрифтов ----
 FONT_VERSION="v3.5.1"
 FONT_NAME="FiraCode"
@@ -50,13 +62,50 @@ if [ "$(id -u)" -eq 0 ] && [ -z "${SUDO_USER:-}" ]; then
     exit 1
 fi
 
-# ---- Проверка зависимостей (sudo тоже) ----
+# ---- Функции для работы с пакетами ----
+update_package_list() {
+    if [ "${PKG_MANAGER}" = "apt" ]; then
+        sudo apt-get update -y >/dev/null
+    elif [ "${PKG_MANAGER}" = "dnf" ]; then
+        sudo dnf check-update >/dev/null 2>&1 || true
+    elif [ "${PKG_MANAGER}" = "pacman" ]; then
+        sudo pacman -Sy --noconfirm >/dev/null
+    fi
+}
+
+install_package() {
+    local pkg="$1"
+    if [ "${PKG_MANAGER}" = "apt" ]; then
+        sudo apt-get install -y --no-install-recommends "$pkg" >/dev/null
+    elif [ "${PKG_MANAGER}" = "dnf" ]; then
+        sudo dnf install -y "$pkg" >/dev/null
+    elif [ "${PKG_MANAGER}" = "pacman" ]; then
+        sudo pacman -S --noconfirm "$pkg" >/dev/null
+    fi
+}
+
+# ---- Проверка зависимостей и их установка (sudo тоже) ----
+MISSING_DEPS=()
 for cmd in curl unzip fc-cache git sudo; do
     if ! command -v "${cmd}" >/dev/null 2>&1; then
-        err "Не найдена команда '${cmd}'. Установите её и повторите."
-        exit 1
+        if [ "${cmd}" = "fc-cache" ]; then
+            MISSING_DEPS+=("fontconfig")
+        elif [ "${cmd}" = "sudo" ]; then
+            MISSING_DEPS+=("sudo")
+        else
+            MISSING_DEPS+=("${cmd}")
+        fi
     fi
 done
+
+if [ ${#MISSING_DEPS[@]} -gt 0 ]; then
+    info "Установка недостающих зависимостей: ${MISSING_DEPS[*]}..."
+    update_package_list
+    for pkg in "${MISSING_DEPS[@]}"; do
+        install_package "${pkg}"
+    done
+    ok "Зависимости установлены."
+fi
 
 
 # ================= ШРИФТ =================
@@ -155,9 +204,9 @@ fi
 if command -v zsh >/dev/null 2>&1; then
     ok "zsh уже установлен: $(zsh --version)"
 else
-    info "Установка zsh через apt..."
-    sudo apt update -y
-    sudo apt install -y zsh
+    info "Установка zsh через ${PKG_MANAGER}..."
+    update_package_list
+    install_package "zsh"
     ok "zsh установлен: $(zsh --version)"
 fi
 

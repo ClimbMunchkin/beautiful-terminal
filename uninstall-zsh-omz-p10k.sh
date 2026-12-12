@@ -11,6 +11,29 @@ ZSHRC="${HOME}/.zshrc"
 OH_MY_ZSH_DIR="${HOME}/.oh-my-zsh"
 P10K_CONFIG="${HOME}/.p10k.zsh"
 
+# ---- Определение пакетного менеджера ----
+if command -v apt-get >/dev/null 2>&1; then
+    PKG_MANAGER="apt"
+elif command -v dnf >/dev/null 2>&1; then
+    PKG_MANAGER="dnf"
+elif command -v pacman >/dev/null 2>&1; then
+    PKG_MANAGER="pacman"
+else
+    PKG_MANAGER="unknown"
+fi
+
+# ---- Функция удаления пакета ----
+remove_package() {
+    local pkg="$1"
+    if [ "${PKG_MANAGER}" = "apt" ]; then
+        sudo apt-get remove -y "$pkg" >/dev/null 2>&1 || true
+    elif [ "${PKG_MANAGER}" = "dnf" ]; then
+        sudo dnf remove -y "$pkg" >/dev/null 2>&1 || true
+    elif [ "${PKG_MANAGER}" = "pacman" ]; then
+        sudo pacman -Rns --noconfirm "$pkg" >/dev/null 2>&1 || true
+    fi
+}
+
 # ---- Цветной вывод ----
 info()  { printf '\033[1;34m[INFO]\033[0m  %s\n' "$*"; }
 ok()    { printf '\033[1;32m[ OK ]\033[0m  %s\n' "$*"; }
@@ -108,10 +131,13 @@ fi
 
 # 7. Удаление пакета zsh
 if command -v zsh >/dev/null 2>&1; then
-    info "Удаление пакета zsh через apt..."
-    # remove без --purge, чтобы не сносить системные конфиги, если они нужны другим
-    sudo apt remove -y zsh >/dev/null 2>&1 || warn "Не удалось удалить zsh через apt (возможно, он не был установлен через apt)."
-    ok "Пакет zsh удален."
+    if [ "${PKG_MANAGER}" != "unknown" ]; then
+        info "Удаление пакета zsh через ${PKG_MANAGER}..."
+        remove_package "zsh"
+        ok "Пакет zsh удален."
+    else
+        warn "Пакетный менеджер не распознан. Удалите zsh вручную."
+    fi
 fi
 
 # ================= ИТОГ =================
@@ -123,7 +149,7 @@ cat <<EOF
     - Оболочка по умолчанию: /bin/bash
     - Ваш старый .zshrc сохранен как ~/.zshrc.uninstalled.bak
     
-    ⚠️  ВАЖНО: Ваш текущий терминал всё ещё работает в zsh.
-    Пожалуйста, закройте его и откройте новый, чтобы вернуться в bash.
+    ⚠️  ВАЖНО: Текущее окно терминала всё ещё работает в zsh.
+    Пожалуйста, закройте его и откройте новое, чтобы вернуться в bash.
 
 EOF

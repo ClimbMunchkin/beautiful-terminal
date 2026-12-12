@@ -18,17 +18,27 @@ jobs:
       - name: Run Shellcheck
         run: shellcheck install-zsh-omz-p10k.sh uninstall-zsh-omz-p10k.sh
 
-  test-on-ubuntu:
-    name: Test Scripts in Ubuntu Container
+  test-on-linux:
+    name: Test on ${{ matrix.os }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: 
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
+          - debian:stable
+          - fedora:latest
+          - archlinux:latest    # Добавлен Arch Linux
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
       
-      - name: Run integration tests in Docker
+      - name: Run integration tests in Docker (${{ matrix.os }})
         run: |
           docker run --rm \
             -v "${{ github.workspace }}:/app" \
             -w /app \
-            ubuntu:22.04 \
+            ${{ matrix.os }} \
             bash /app/.github/test-in-docker.sh
