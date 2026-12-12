@@ -1,4 +1,4 @@
-name: Test Install Script
+name: Test Install & Uninstall Scripts
 
 on:
   push:
@@ -17,20 +17,21 @@ jobs:
       - name: Install Shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
 
-      - name: Run Shellcheck
-        run: shellcheck install-zsh-omz-p10k.sh
+      - name: Run Shellcheck on both scripts
+        # Проверяем оба скрипта разом
+        run: shellcheck install-zsh-omz-p10k.sh uninstall-zsh-omz-p10k.sh
 
   test-on-ubuntu:
-    name: Test Script in Ubuntu Container
+    name: Test Scripts in Ubuntu Container
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run install script in Docker
+      - name: Run install and uninstall in Docker
         run: |
           docker run --rm -v "${{ github.workspace }}:/app" -w /app ubuntu:22.04 bash -c "
-            # 1. Ставим зависимости (добавлен fontconfig!)
+            # 1. Ставим зависимости
             apt-get update
             apt-get install -y sudo git curl unzip fontconfig
             
@@ -38,7 +39,18 @@ jobs:
             useradd -m -s /bin/bash testuser
             echo 'testuser ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
             
-            # 3. Даем права и запускаем
+            # 3. Даем права на папку
             chown -R testuser:testuser /app
+            
+            # 4. Тестируем УСТАНОВКУ
+            echo '======================================='
+            echo '=== ТЕСТ 1: ЗАПУСК УСТАНОВКИ ==='
+            echo '======================================='
             su testuser -c 'yes n | bash install-zsh-omz-p10k.sh'
+            
+            # 5. Тестируем УДАЛЕНИЕ (передаем 'y' на вопрос о подтверждении)
+            echo '======================================='
+            echo '=== ТЕСТ 2: ЗАПУСК УДАЛЕНИЯ ==='
+            echo '======================================='
+            su testuser -c 'yes y | bash uninstall-zsh-omz-p10k.sh'
           "
