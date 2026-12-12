@@ -39,7 +39,7 @@ jobs:
             echo "testuser ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
             chown -R testuser:testuser /app
             
-            # 3. Функция для проверок
+            # 3. Функция для простых проверок
             assert() {
               if eval "$1"; then
                 echo "✅ [OK] $2"
@@ -58,9 +58,14 @@ jobs:
             assert "getent passwd testuser | grep -q /bin/zsh" "Оболочка по умолчанию изменена на /bin/zsh"
             assert "[ -d /home/testuser/.oh-my-zsh ]" "Директория Oh My Zsh создана"
             assert "grep -q \"ZSH_THEME=\\\"powerlevel10k/powerlevel10k\\\"\" /home/testuser/.zshrc" "Тема p10k прописана в .zshrc"
-            
-            # Проверяем шрифт от имени пользователя testuser
-            assert "su - testuser -c 'fc-list | grep -qi \"FiraCode Nerd Font\"'" "Шрифт FiraCode Nerd Font установлен"
+
+            # Проверяем шрифт (без eval, чтобы не ломались кавычки)
+            if su - testuser -c "fc-list | grep -qi 'FiraCode Nerd Font'"; then
+              echo "✅ [OK] Шрифт FiraCode Nerd Font установлен"
+            else
+              echo "❌ [FAIL] Шрифт FiraCode Nerd Font установлен"
+              exit 1
+            fi
 
 
             echo "======================================="
@@ -72,9 +77,14 @@ jobs:
             assert "getent passwd testuser | grep -q /bin/bash" "Оболочка по умолчанию возвращена на /bin/bash"
             assert "[ ! -d /home/testuser/.oh-my-zsh ]" "Директория Oh My Zsh удалена"
             assert "[ ! -f /home/testuser/.zshrc ]" "Файл .zshrc удален"
-            
-            # Проверяем, что шрифта больше нет у пользователя testuser
-            assert "su - testuser -c '! fc-list | grep -qi \"FiraCode Nerd Font\"'" "Шрифт FiraCode удален"
+
+            # Проверяем, что шрифта больше нет
+            if su - testuser -c "! fc-list | grep -qi 'FiraCode Nerd Font'"; then
+              echo "✅ [OK] Шрифт FiraCode удален"
+            else
+              echo "❌ [FAIL] Шрифт FiraCode удален"
+              exit 1
+            fi
 
             echo "======================================="
             echo "🎉 ВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО!"
