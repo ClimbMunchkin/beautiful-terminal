@@ -2,9 +2,9 @@ name: Test Install & Uninstall Scripts
 
 on:
   push:
-    branches: [ dev, main ]
+    branches: [ dev, master ]
   pull_request:
-    branches: [ dev, main ]
+    branches: [ dev, master ]
 
 jobs:
   shellcheck:
